@@ -21,9 +21,18 @@ class DDIMSampler(object):
         self.schedule = schedule
 
     def register_buffer(self, name, attr):
-        if type(attr) == torch.Tensor:
-            if attr.device != torch.device("cuda"):
-                attr = attr.to(torch.device("cuda"))
+        # Place buffers on the model's device when available; fall back to CPU.
+        device = getattr(self.model, 'device', torch.device("cuda" if torch.cuda.is_available() else "cpu"))
+        if isinstance(attr, (list, tuple)):
+            try:
+                attr = torch.tensor(attr)
+            except Exception:
+                pass
+        if isinstance(attr, np.ndarray):
+            attr = torch.from_numpy(attr).to(torch.float32)
+        if isinstance(attr, torch.Tensor):
+            if attr.device != device:
+                attr = attr.to(device)
         setattr(self, name, attr)
 
     def make_schedule(self, ddim_num_steps, ddim_discretize="uniform", ddim_eta=0., verbose=True):

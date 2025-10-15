@@ -14,6 +14,10 @@ from ldm.models.diffusion.ddim import DDIMSampler
 from ldm.util import ismap
 import time
 from omegaconf import OmegaConf
+import torch
+
+# choose device once for notebook helpers
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
 def download_models(mode):
@@ -117,7 +121,7 @@ def get_cond(mode, selected_path):
         c = rearrange(c, '1 c h w -> 1 h w c')
         c = 2. * c - 1.
 
-        c = c.to(torch.device("cuda"))
+    c = c.to(device)
         example["LR_image"] = c
         example["image"] = c_up
 

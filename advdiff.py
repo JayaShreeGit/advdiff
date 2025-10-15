@@ -6,7 +6,8 @@ import argparse
 sys.path.append(".")
 sys.path.append('./taming-transformers')
 
-import torch
+import torch 
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 from omegaconf import OmegaConf
 
 from ldm.util import instantiate_from_config
@@ -37,11 +38,11 @@ args = parser.parse_args()
 
 def load_model_from_config(config, ckpt):
     print(f"Loading model from {ckpt}")
-    pl_sd = torch.load(ckpt)#, map_location="cpu")
+    pl_sd = torch.load(ckpt, map_location=device)
     sd = pl_sd["state_dict"]
     model = instantiate_from_config(config.model)
     m, u = model.load_state_dict(sd, strict=False)
-    model.cuda()
+    model.to(device)
     model.eval()
     return model
 
@@ -52,6 +53,8 @@ def get_model():
     return model
 
 def main():
+    print("even before main")
+
     cudnn.benchmark = False
     cudnn.deterministic = True
     torch.manual_seed(args.seed)
@@ -59,14 +62,17 @@ def main():
     np.random.seed(args.seed)
     random.seed(args.seed)
 
+    print("here before first")
     os.makedirs(args.save_dir, exist_ok=True)
+
+    print("Here first")
     
     model = get_model()
     vic_model = resnet50(weights=ResNet50_Weights.IMAGENET1K_V2).to(model.device)
     vic_model.eval()
     sampler = DDIMSampler(model, vic_model=vic_model)
 
-    classes =  np.arange(1000)
+    classes =  np.arange(1)
     n_samples_per_class = args.batch_size
 
     weights = ResNet50_Weights.DEFAULT
@@ -81,11 +87,12 @@ def main():
     all_labels = list()
 
     with torch.no_grad():
+        print("Here1..")
         with model.ema_scope():
             uc = model.get_learned_conditioning(
                 {model.cond_stage_key: torch.tensor(n_samples_per_class*[1000]).to(model.device)}
                 )
-
+            print("Here..")
             for class_label in classes:
                 print(f"rendering {n_samples_per_class} examples of class '{class_label}' in {ddim_steps} steps and using s={scale:.2f}.")
                 xc = torch.tensor(n_samples_per_class*[class_label])
@@ -115,6 +122,15 @@ def main():
 
     np.savez(os.path.join(args.save_dir, 'AdvDiff.npz'), save_img.detach().cpu().numpy(), labels.detach().cpu().numpy())
 
-            
+
+# ...existing code...
+
 if __name__ == '__main__':
-    main()
+    import traceback, sys
+    try:
+        print("even before main")
+        main()
+    except Exception:
+        traceback.print_exc()   # prints full traceback to stderr
+        # optionally re-raise if you still want Python to exit with a non-zero code
+        # raise
